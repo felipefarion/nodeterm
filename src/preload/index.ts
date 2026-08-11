@@ -43,7 +43,9 @@ function subscribe<A extends unknown[] = []>(channel: string) {
 const subscribeMutation = subscribe<[CanvasMutation]>(IPC.remoteHostApplyMutation)
 // Fan-out subscriber for the connection-approval prompt (main → host renderer when a client
 // finishes the handshake; carries the SAS to show in the approval dialog).
-const subscribePeerPending = subscribe<[{ sas: string | null; id: string }]>(IPC.remoteHostPeerPending)
+const subscribePeerPending = subscribe<[{ sas: string | null; id: string }]>(
+  IPC.remoteHostPeerPending
+)
 
 // New relay tunnel (Stage 4). Non-per-id host events reuse the fan-out helper; per-connection
 // client events (sas/approved/frame/closed) attach directly per connectionId.
@@ -173,7 +175,10 @@ const api: NodeTerminalApi = {
     transcribe: (pcm: Float32Array, language?: string) => {
       const spansBuffer = pcm.byteOffset === 0 && pcm.byteLength === pcm.buffer.byteLength
       const buffer = spansBuffer ? pcm.buffer : pcm.slice().buffer
-      return ipcRenderer.invoke(IPC.speechTranscribe, { pcm: buffer, language })
+      return ipcRenderer.invoke(IPC.speechTranscribe, {
+        pcm: buffer,
+        language
+      })
     },
     models: () => ipcRenderer.invoke(IPC.speechModels),
     downloadModel: (id: string) => ipcRenderer.invoke(IPC.speechModelDownload, { id }),
@@ -284,7 +289,8 @@ const api: NodeTerminalApi = {
   },
   clipboard: {
     // Route to the MAIN process: renderer-side `clipboard` access is deprecated in Electron.
-    writeText: (text: string) => ipcRenderer.send(IPC.clipboardWrite, text)
+    writeText: (text: string) => ipcRenderer.send(IPC.clipboardWrite, text),
+    writeFiles: (paths: string[]) => ipcRenderer.invoke(IPC.clipboardWriteFiles, paths)
   },
   shell: {
     reveal: (path: string) => ipcRenderer.send(IPC.shellReveal, path),
@@ -295,7 +301,8 @@ const api: NodeTerminalApi = {
     list: (dirPath: string) => ipcRenderer.invoke(IPC.fsList, dirPath),
     read: (filePath: string) => ipcRenderer.invoke(IPC.fsRead, filePath),
     readBinary: (filePath: string) => ipcRenderer.invoke(IPC.fsReadBinary, filePath),
-    write: (filePath: string, content: string) => ipcRenderer.invoke(IPC.fsWrite, filePath, content),
+    write: (filePath: string, content: string) =>
+      ipcRenderer.invoke(IPC.fsWrite, filePath, content),
     mkdir: (dirPath: string) => ipcRenderer.invoke(IPC.fsMkdir, dirPath),
     exists: (p: string) => ipcRenderer.invoke(IPC.fsExists, p)
   },
@@ -306,8 +313,8 @@ const api: NodeTerminalApi = {
     writeHtml: (html: string) => ipcRenderer.invoke(IPC.mediaWriteHtml, html)
   },
   browser: {
-    register: (webContentsId: number, nodeId: string) =>
-      ipcRenderer.send(IPC.browserRegister, webContentsId, nodeId),
+    register: (webContentsId: number, nodeId: string, ownerNodeId?: string) =>
+      ipcRenderer.send(IPC.browserRegister, webContentsId, nodeId, ownerNodeId),
     unregister: (webContentsId: number) => ipcRenderer.send(IPC.browserUnregister, webContentsId),
     onBrowserNewWindow: (listener) => {
       const handler = (_e: unknown, ev: { url: string; sourceNodeId: string }) => listener(ev)
@@ -422,6 +429,36 @@ const api: NodeTerminalApi = {
     waitLogin: (id, ctx) => ipcRenderer.invoke(IPC.claudeAccountsWaitLogin, id, ctx),
     cancelWaitLogin: (id) => ipcRenderer.invoke(IPC.claudeAccountsCancelWait, id),
     remove: (id, ctx) => ipcRenderer.invoke(IPC.claudeAccountsRemove, id, ctx)
+  },
+  codexAccounts: {
+    add: (ctx) => ipcRenderer.invoke(IPC.codexAccountsAdd, ctx),
+    waitLogin: (id, ctx) => ipcRenderer.invoke(IPC.codexAccountsWaitLogin, id, ctx),
+    cancelWaitLogin: (id) => ipcRenderer.invoke(IPC.codexAccountsCancelWait, id),
+    remove: (id, ctx) => ipcRenderer.invoke(IPC.codexAccountsRemove, id, ctx),
+    identity: (id, ctx) => ipcRenderer.invoke(IPC.codexAccountsIdentity, id, ctx),
+    systemIdentity: (ctx) => ipcRenderer.invoke(IPC.codexAccountsSystemIdentity, ctx),
+    switchThread: (threadId, cwd, sourceAccountId, targetAccountId) =>
+      ipcRenderer.invoke(
+        IPC.codexAccountsSwitchThread,
+        threadId,
+        cwd,
+        sourceAccountId,
+        targetAccountId
+      ),
+    transferThreadToSsh: (threadId, sourceAccountId, targetAccountId, ctx) =>
+      ipcRenderer.invoke(
+        IPC.codexAccountsTransferThreadToSsh,
+        threadId,
+        sourceAccountId,
+        targetAccountId,
+        ctx
+      ),
+    commitSwitch: (rollbackToken) =>
+      ipcRenderer.invoke(IPC.codexAccountsCommitSwitch, rollbackToken),
+    finishSwitch: (rollbackToken) =>
+      ipcRenderer.invoke(IPC.codexAccountsFinishSwitch, rollbackToken),
+    rollbackSwitch: (rollbackToken) =>
+      ipcRenderer.invoke(IPC.codexAccountsRollbackSwitch, rollbackToken)
   },
   transcripts: {
     search: (query: string) => ipcRenderer.invoke(IPC.transcriptSearch, query)
